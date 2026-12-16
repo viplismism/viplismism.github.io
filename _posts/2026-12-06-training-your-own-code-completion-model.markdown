@@ -1,7 +1,7 @@
 ---
 layout: post
-title: "Training your own Github Copilot"
-description: 
+title: "Training your own code completion model"
+description: "I fine-tuned DeepSeek-Coder-6.7B on the reth codebase with QLoRA. Exact match on unseen files went from 9.8% to 26.0%, and about half the gain came from learning when to stop."
 tags: [Autocompletion Model, Deep Learning, Research, Fine Tuning]
 version: Released
 release: 06-12-2026
@@ -11,7 +11,7 @@ release: 06-12-2026
 I always had this idea of having a personal copilot which writes better code for a specific repo if trained on it. the bigger goal is building a workflow that lets enterprises train or tune their own models, deploy them on-prem, and save a ton. i did all of this on my DGX Spark (GB10).
 on that, i tuned a code model on one rust repo to see if i could get my own little copilot out of it, and honestly the most interesting result wasn't the one i expected.
 
-the video snippet here is the real samples from the held-out eval i ran. base model is on the left, tuned one is on the right. tldr is , watch how often the left pane keeps typing past the hole, i mean a good autocomplete models should really know two things, first is it should understand the code structure and the file the user is working on, so it can give the relevant suggestions and other one is stop when it's required, these both became my go to for doing this training run. 
+the video snippet here is the real samples from the held-out eval i ran. base model is on the left, tuned one is on the right. tldr is, watch how often the left pane keeps typing past the hole, i mean a good autocomplete model should really know two things, first is it should understand the code structure and the file the user is working on, so it can give the relevant suggestions and other one is stop when it's required, these both became my go to for doing this training run. 
 
 <video autoplay loop muted playsinline width="100%">
   <source src="/images/the-model-knew-the-answer/fim-split-hero.mp4" type="video/mp4">
@@ -154,16 +154,16 @@ the bootstrap: take the 888 test samples, redraw 888 of them at random (with rep
   edit similarity      34.7%     62.2%         +27.6 pts  [+25.3, +29.7]
 ```
 
-that's 2.65x more exact matches. and if you look sample by sample, fine-tuning turned **146** misses into exact hits, and went the other way (hit → miss) only **2** times.
+that's 2.66x more exact matches. and if you look sample by sample, fine-tuning turned **146** misses into exact hits, and went the other way (hit → miss) only **2** times.
 
 by type of hole:
 
 ```
   hole type           n     EM base → tuned      edit sim base → tuned
-  single line        203    23.7% → 56.2%        34.6% → 75.8%
+  single line        203    23.6% → 56.2%        34.6% → 75.8%
   multi line         241     5.8% → 18.7%        36.3% → 61.6%
   use (imports)      141     7.1% → 28.4%        24.2% → 62.6%
-  type alias          16    31.3% → 62.5%        47.1% → 78.8%
+  type alias          16    31.3% → 62.5%        47.0% → 78.8%
   function           210     4.8% →  9.0%        39.9% → 52.5%
   impl                31     0.0% →  3.2%        41.1% → 54.4%
   struct              19     0.0% →  5.3%        39.6% → 53.2%
@@ -324,7 +324,7 @@ async fn local_head(&self) -> Result<B256, PipelineError> {
 }
 ```
 
-the good part: it found reth's real `block_hash` method, where the base model made up a `get_header` call. the bad part: it copied `async` from the functions around it (wrong here), and the `?` inside that closure won't compile. this is multi-step type reasoning, and a 6.7B adapter seeing one file at a time isn't there yet. for v2 i'll bump up epochs and give it more cross-file context.
+the good part: it found reth's real `block_hash` method, where the base model made up a `get_header` call. the bad part: it copied `async` from the functions around it (wrong here), and the `?` inside that closure won't compile. this is multi-step type reasoning, and a 6.7B adapter seeing one file at a time isn't there yet. for the next version i'll bump up epochs and give it more cross-file context.
 
 ![the local_head sample: expected, baseline with a made-up get_header call, fine-tuned closer but not compiling](/images/the-model-knew-the-answer/card_06_function_failure.png)
 
@@ -332,9 +332,9 @@ the good part: it found reth's real `block_hash` method, where the base model ma
 ## the honest limitations
 
 - **string metrics only on rust.** nothing here runs `cargo check`, which gets into verifiable rewards — compile checks could be a strong reward signal for training, since high edit similarity can still mean broken code.
-- **the test set is lopsided.** 888 samples, but from only 26 files, and one file (`peers.rs`) gives 244 of them. the next two give 80 and 68. samples from the same file aren't independent, so the intervals above are a bit too tight. i re-ran the bootstrap resampling *files* instead of samples, and the gain still holds: EM +12.5 to +18.7 pts, edit similarity +21.9 to +30.8 pts. but a bigger, more balanced test split is on the list and up for v2.
+- **the test set is lopsided.** 888 samples, but from only 26 files, and one file (`peers.rs`) gives 244 of them. the next two give 80 and 68. samples from the same file aren't independent, so the intervals above are a bit too tight. i re-ran the bootstrap resampling *files* instead of samples, and the gain still holds: EM +12.5 to +18.9 pts, edit similarity +21.6 to +30.9 pts. but a bigger, more balanced test split is on the list for the next version.
 - **one file of context.** the model only sees the current file. no cross-file lookup of where a type or trait is defined.
-- **tested in 4-bit, greedy only.** haven't checked yet if a merged bf16 model or a GGUF quant changes the numbers.
+- **greedy only.** the headline numbers are the adapter on the 4-bit base. a merged bf16 model and both GGUF quants land within half a point (EM 25.6–25.8%, edit similarity 62.1–62.7%), so quantization doesn't change the story.
 - **one epoch.** val loss was still dropping. a second epoch might help, or might start eating into general skill.
 
 ## final takeaway
