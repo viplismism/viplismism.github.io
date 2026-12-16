@@ -1,5 +1,5 @@
 site: Jyosa Labs Blogs
-url: https://viplisimism.github.io/
+url: https://viplismism.github.io
 title: Jyosa Labs Blogs
 description: Everything related to AI
 timezone: Asia/Kolkata
@@ -12,7 +12,7 @@ author:
   name: Vipul Maheshwari
   avatar:
   email: jyosalabs@gmail.com
-  url: https://viplisimism.github.io
+  url: https://viplismism.github.io
 permalink: pretty
 
 baseurl: ""
