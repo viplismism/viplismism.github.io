@@ -347,6 +347,10 @@ next up (if i get to it):
 - go after whole functions, probably by feeding in cross-file signatures
 - a bigger, fairer test split
 
+## try it
+
+the adapter is on hugging face at [jyosalabs/Reth-FIM-6.7B](https://huggingface.co/jyosalabs/Reth-FIM-6.7B), and GGUF builds (q4_k_m ~4 GB, q8_0 ~7 GB) for ollama / llama.cpp / lm studio are at [jyosalabs/Reth-FIM-6.7B-GGUF](https://huggingface.co/jyosalabs/Reth-FIM-6.7B-GGUF). the numbers and charts are on the [research page](https://jyosalabs.ai/research/).
+
 see you in the next one.
 
 *Fine-tuning, Code Models, FIM, QLoRA, Evals*
